@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>模擬作題 - 考古題平台</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="dark-theme">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="{{ url_for('index') }}">考古題平台</a>
+            <div class="d-flex align-items-center">
+                <span class="navbar-text me-3">
+                    歡迎, {{ session['username'] }}
+                </span>
+                <a href="{{ url_for('index') }}" class="btn btn-outline-light me-2">返回首頁</a>
+                <a href="{{ url_for('logout') }}" class="btn btn-outline-light">登出</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="exam-container">
+        <div class="exam-main">
+            <div class="exam-content">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h3 id="questionNumber">第 1 題</h3>
+                    <div class="d-flex align-items-center">
+                        <div id="timer" class="me-3 fs-4">00:00:00</div>
+                        <select id="questionSelector" class="form-select" style="width: 100px;">
+                            <!-- 將由JavaScript動態填充 -->
+                        </select>
+                    </div>
+                </div>
+                <div class="question-section">
+                    <div id="questionContent" class="mb-4"></div>
+                    <div id="options" class="options-container mb-4">
+                        <!-- 選項將由JavaScript動態填充 -->
+                    </div>
+                    <div id="questionImage" class="image-container">
+                        <!-- 圖片將由JavaScript動態填充 -->
+                    </div>
+                </div>
+                <!-- 答題進度網格（僅完整考卷顯示） -->
+                <div id="progressGrid" class="progress-grid" style="display: none;">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="text-muted small">答題進度</span>
+                        <span id="progressCount" class="text-muted small">0/80</span>
+                    </div>
+                    <div id="questionGrid" class="question-grid">
+                        <!-- JavaScript 動態填充 -->
+                    </div>
+                    <div class="grid-legend mt-2">
+                        <span class="legend-item"><span class="legend-dot unanswered"></span>未作答</span>
+                        <span class="legend-item"><span class="legend-dot answered"></span>已作答</span>
+                        <span class="legend-item"><span class="legend-dot confidence-high"></span>高把握</span>
+                        <span class="legend-item"><span class="legend-dot confidence-medium"></span>中把握</span>
+                        <span class="legend-item"><span class="legend-dot confidence-low"></span>低把握</span>
+                    </div>
+                </div>
+            </div>
+            <div class="exam-controls">
+                <div class="confidence-section mb-3">
+                    <p class="text-muted mb-2">選擇答題把握度（選填）：</p>
+                    <button class="btn confidence-btn confidence-high" onclick="setConfidence('high')">
+                        把握度高
+                    </button>
+                    <button class="btn confidence-btn confidence-medium" onclick="setConfidence('medium')">
+                        把握度中
+                    </button>
+                    <button class="btn confidence-btn confidence-low" onclick="setConfidence('low')">
+                        把握度低
+                    </button>
+                </div>
+                <div class="mt-4">
+                    <button class="btn btn-secondary w-100 mb-2" onclick="previousQuestion()">上一題</button>
+                    <button class="btn btn-secondary w-100" onclick="nextQuestion()">下一題</button>
+                </div>
+                <button class="btn btn-primary w-100 mt-4" onclick="submitExam()">提交答案</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 試卷選擇模態框 -->
+    <div class="modal fade" id="examSelector" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content bg-dark text-light">
+                <div class="modal-header">
+                    <h5 class="modal-title">選擇練習模式</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <!-- 分頁標籤 -->
+                    <ul class="nav nav-tabs mb-3" id="practiceModeTabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" id="full-exam-tab" data-bs-toggle="tab" data-bs-target="#full-exam" type="button" role="tab">
+                                <span class="tab-icon">📋</span> 完整考卷
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="random-practice-tab" data-bs-toggle="tab" data-bs-target="#random-practice" type="button" role="tab">
+                                <span class="tab-icon">🎲</span> 隨機練習
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="wrong-review-tab" data-bs-toggle="tab" data-bs-target="#wrong-review" type="button" role="tab">
+                                <span class="tab-icon">🔄</span> 錯題複習
+                            </button>
+                        </li>
+                    </ul>
+
+                    <!-- 分頁內容 -->
+                    <div class="tab-content" id="practiceModeTabsContent">
+                        <!-- Tab 1: 完整考卷 -->
+                        <div class="tab-pane fade show active" id="full-exam" role="tabpanel">
+                            <div id="examListContainer" class="accordion accordion-flush">
+                                <div class="text-center py-3">
+                                    <div class="spinner-border text-light" role="status">
+                                        <span class="visually-hidden">載入中...</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tab 2: 隨機練習 -->
+                        <div class="tab-pane fade" id="random-practice" role="tabpanel">
+                            <div class="mb-3">
+                                <label class="form-label">選擇考卷範圍</label>
+                                <div id="randomExamCheckboxes" class="exam-checkbox-container">
+                                    <!-- 動態填充 -->
+                                </div>
+                                <div class="mt-2">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary me-2" onclick="selectAllRandomExams(true)">全選</button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="selectAllRandomExams(false)">取消全選</button>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">題數</label>
+                                <select id="randomQuestionCount" class="form-select bg-dark text-light" style="width: auto;">
+                                    <option value="10">10 題</option>
+                                    <option value="20" selected>20 題</option>
+                                    <option value="40">40 題</option>
+                                    <option value="80">80 題</option>
+                                </select>
+                            </div>
+                            <button class="btn btn-primary w-100" onclick="startRandomPractice()">開始隨機練習</button>
+                        </div>
+
+                        <!-- Tab 3: 錯題複習 -->
+                        <div class="tab-pane fade" id="wrong-review" role="tabpanel">
+                            <div class="alert alert-info">
+                                <span>目前有 <strong id="wrongCount">0</strong> 題錯題可複習</span>
+                                <span id="filteredWrongCount" class="ms-2" style="display: none;">（已篩選 <strong>0</strong> 題）</span>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">選擇考卷</label>
+                                <div class="d-flex align-items-center gap-2">
+                                    <select id="wrongYearSelect" class="form-select bg-dark text-light" style="width: auto;" onchange="onWrongYearChange()">
+                                        <option value="all">全部年度</option>
+                                        <!-- 動態填充 -->
+                                    </select>
+                                    <select id="wrongPartSelect" class="form-select bg-dark text-light" style="width: auto;">
+                                        <option value="all">全部</option>
+                                        <option value="1">前80題</option>
+                                        <option value="2">後80題</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">複習題數</label>
+                                <select id="wrongQuestionCount" class="form-select bg-dark text-light" style="width: auto;">
+                                    <option value="all">全部</option>
+                                    <option value="10">10 題</option>
+                                    <option value="20">20 題</option>
+                                    <option value="40">40 題</option>
+                                </select>
+                            </div>
+                            <button class="btn btn-primary w-100" onclick="startWrongReview()" id="startWrongReviewBtn">開始錯題複習</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    <script>
+        // 檢查登入狀態
+        if (!('{{ session.username }}')) {
+            window.location.href = "{{ url_for('index') }}";
+        }
+
+        // 可用年度列表
+        let availableYears = [];
+        let examCompletionStatus = {}; // 儲存考卷完成狀態
+
+        // 載入可用考卷清單
+        function loadAvailableExams() {
+            const container = document.getElementById('examListContainer');
+
+            // 同時獲取考卷列表和完成狀態
+            Promise.all([
+                fetch('/api/available-exams').then(r => r.json()),
+                fetch('/api/exam-records').then(r => r.json())
+            ])
+            .then(([examsData, recordsData]) => {
+                if (!examsData.success) {
+                    throw new Error(examsData.error || '載入考卷列表失敗');
+                }
+
+                // 整理完成狀態
+                examCompletionStatus = {};
+                if (recordsData.success && recordsData.records) {
+                    recordsData.records.forEach(record => {
+                        if (!record.is_practice) {
+                            examCompletionStatus[record.exam_id] = {
+                                completed: true,
+                                highestScore: record.highest_score,
+                                attempts: record.attempts.length
+                            };
+                        }
+                    });
+                }
+
+                container.innerHTML = '';
+
+                // 按年度分組
+                const examsByYear = {};
+                const yearsSet = new Set();
+
+                examsData.exams.forEach(exam => {
+                    yearsSet.add(exam.year);
+                    if (!examsByYear[exam.year]) {
+                        examsByYear[exam.year] = [];
+                    }
+                    examsByYear[exam.year].push(exam);
+                });
+
+                // 更新年度列表和儲存考卷資料
+                availableYears = Array.from(yearsSet).sort((a, b) => b - a);
+                availableExams = examsData.exams;
+                populateExamCheckboxes();
+
+                if (availableYears.length === 0) {
+                    container.innerHTML = '<div class="text-center text-muted py-3">目前沒有可用的考卷</div>';
+                    return;
+                }
+
+                // 建立年度摺疊卡片
+                availableYears.forEach((year, index) => {
+                    const exams = examsByYear[year];
+                    const completedCount = exams.filter(e => examCompletionStatus[e.id]).length;
+                    const isFirstYear = index === 0;
+
+                    const accordionItem = createYearAccordion(year, exams, completedCount, isFirstYear);
+                    container.appendChild(accordionItem);
+                });
+            })
+            .catch(error => {
+                console.error('Error loading exams:', error);
+                container.innerHTML = '<div class="alert alert-danger">載入考卷列表失敗</div>';
+            });
+        }
+
+        // 建立年度摺疊卡片
+        function createYearAccordion(year, exams, completedCount, isExpanded) {
+            const totalExams = exams.length;
+            const isAllCompleted = completedCount === totalExams && totalExams > 0;
+
+            const accordionItem = document.createElement('div');
+            accordionItem.className = 'accordion-item';
+            accordionItem.innerHTML = `
+                <h2 class="accordion-header">
+                    <button class="accordion-button ${isExpanded ? '' : 'collapsed'}" type="button"
+                            data-bs-toggle="collapse" data-bs-target="#year-${year}">
+                        <span class="year-title">${year}年度</span>
+                        <span class="completion-badge ${isAllCompleted ? 'all-done' : completedCount > 0 ? 'partial' : ''}">
+                            ${isAllCompleted ? '✓ ' : ''}${completedCount}/${totalExams}
+                        </span>
+                    </button>
+                </h2>
+                <div id="year-${year}" class="accordion-collapse collapse ${isExpanded ? 'show' : ''}"
+                     data-bs-parent="#examListContainer">
+                    <div class="accordion-body">
+                        ${exams.map(exam => createExamItem(exam)).join('')}
+                    </div>
+                </div>
+            `;
+            return accordionItem;
+        }
+
+        // 建立單個考卷項目
+        function createExamItem(exam) {
+            const status = examCompletionStatus[exam.id];
+            const partLabel = exam.part === '1' ? '前80題' : '後80題';
+
+            let statusHtml = '';
+            if (status) {
+                statusHtml = `
+                    <span class="exam-status completed">
+                        <span class="status-icon">✓</span>
+                        最高分: ${status.highestScore.toFixed(1)}
+                        <span class="attempt-count">(${status.attempts}次)</span>
+                    </span>
+                `;
+            } else {
+                statusHtml = `<span class="exam-status not-started">未作答</span>`;
+            }
+
+            return `
+                <div class="exam-item ${status ? 'completed' : ''}" onclick="selectExam('${exam.id}')">
+                    <div class="exam-info">
+                        <span class="exam-icon">${status ? '📗' : '📘'}</span>
+                        <span class="exam-name">${partLabel}</span>
+                    </div>
+                    ${statusHtml}
+                </div>
+            `;
+        }
+
+        // 可用考卷資料
+        let availableExams = [];
+
+        // 填充考卷核取方塊（隨機練習）和下拉選單（錯題複習）
+        function populateExamCheckboxes() {
+            const randomContainer = document.getElementById('randomExamCheckboxes');
+            const wrongYearSelect = document.getElementById('wrongYearSelect');
+
+            if (!randomContainer) return;
+
+            // 按年度分組
+            const examsByYear = {};
+            availableExams.forEach(exam => {
+                if (!examsByYear[exam.year]) {
+                    examsByYear[exam.year] = [];
+                }
+                examsByYear[exam.year].push(exam);
+            });
+
+            // 生成隨機練習的核取方塊 HTML
+            let html = '';
+            availableYears.forEach(year => {
+                const exams = examsByYear[year] || [];
+                html += `
+                    <div class="exam-checkbox-year">
+                        <div class="exam-checkbox-year-header" onclick="toggleYearCheckboxes('random', ${year})">
+                            <input type="checkbox" id="random_year_${year}" onchange="onYearCheckboxChange('random', ${year})" checked>
+                            <span class="year-label">${year}年度</span>
+                        </div>
+                        <div class="exam-checkbox-items">
+                            ${exams.map(exam => {
+                                const partLabel = exam.part === '1' ? '前80題' : '後80題';
+                                return `
+                                    <div class="exam-checkbox-item">
+                                        <input type="checkbox" id="random_${exam.id}" value="${exam.id}" checked>
+                                        <label for="random_${exam.id}">${partLabel}</label>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+            });
+            randomContainer.innerHTML = html;
+
+            // 填充錯題複習的年度下拉選單
+            if (wrongYearSelect) {
+                // 保留第一個 "全部年度" 選項
+                wrongYearSelect.innerHTML = '<option value="all">全部年度</option>';
+                availableYears.forEach(year => {
+                    const option = document.createElement('option');
+                    option.value = year;
+                    option.textContent = year + '年度';
+                    wrongYearSelect.appendChild(option);
+                });
+            }
+        }
+
+        // 切換年度核取方塊
+        function toggleYearCheckboxes(prefix, year) {
+            const yearCheckbox = document.getElementById(`${prefix}_year_${year}`);
+            yearCheckbox.checked = !yearCheckbox.checked;
+            onYearCheckboxChange(prefix, year);
+        }
+
+        // 年度核取方塊變更時，同步更新該年度所有考卷
+        function onYearCheckboxChange(prefix, year) {
+            const yearCheckbox = document.getElementById(`${prefix}_year_${year}`);
+            const exams = availableExams.filter(e => e.year === year);
+            exams.forEach(exam => {
+                const checkbox = document.getElementById(`${prefix}_${exam.id}`);
+                if (checkbox) {
+                    checkbox.checked = yearCheckbox.checked;
+                }
+            });
+        }
+
+        // 全選/取消全選 - 隨機練習
+        function selectAllRandomExams(select) {
+            availableExams.forEach(exam => {
+                const checkbox = document.getElementById(`random_${exam.id}`);
+                if (checkbox) checkbox.checked = select;
+            });
+            availableYears.forEach(year => {
+                const yearCheckbox = document.getElementById(`random_year_${year}`);
+                if (yearCheckbox) yearCheckbox.checked = select;
+            });
+        }
+
+        // 錯題複習年度變更時的處理（可選，目前不需要額外處理）
+        function onWrongYearChange() {
+            // 可以在這裡加入根據選擇更新錯題數量的邏輯
+        }
+
+        // 獲取選中的考卷 ID
+        function getSelectedExams(prefix) {
+            const selected = [];
+            availableExams.forEach(exam => {
+                const checkbox = document.getElementById(`${prefix}_${exam.id}`);
+                if (checkbox && checkbox.checked) {
+                    selected.push(exam.id);
+                }
+            });
+            return selected;
+        }
+
+        // 載入錯題數量
+        function loadWrongQuestionCount() {
+            fetch('/api/wrong-questions')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        const count = data.total_count;
+                        document.getElementById('wrongCount').textContent = count;
+
+                        // 如果沒有錯題，禁用按鈕
+                        const btn = document.getElementById('startWrongReviewBtn');
+                        if (count === 0) {
+                            btn.disabled = true;
+                            btn.textContent = '沒有錯題可複習';
+                        } else {
+                            btn.disabled = false;
+                            btn.textContent = '開始錯題複習';
+                        }
+                    }
+                })
+                .catch(error => {
+                    console.error('Error loading wrong questions:', error);
+                });
+        }
+
+        // 切換到錯題複習分頁時載入錯題數量
+        document.addEventListener('DOMContentLoaded', function() {
+            const wrongReviewTab = document.getElementById('wrong-review-tab');
+            if (wrongReviewTab) {
+                wrongReviewTab.addEventListener('shown.bs.tab', function() {
+                    loadWrongQuestionCount();
+                });
+            }
+        });
+
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('Opening exam selector modal');
+            const examSelector = document.getElementById('examSelector');
+            if (examSelector) {
+                // 載入考卷清單
+                loadAvailableExams();
+                // 載入錯題數量
+                loadWrongQuestionCount();
+                // 顯示 modal
+                new bootstrap.Modal(examSelector).show();
+            } else {
+                console.error('Exam selector modal not found');
+            }
+        });
+    </script>
+</body>
+</html>
