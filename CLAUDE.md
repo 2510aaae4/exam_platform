@@ -36,7 +36,7 @@ gunicorn wsgi:application
 
 ### Database Models (app.py)
 - **User**: Username-based auth, linked to exam records, notes, and favorites
-- **ExamRecord**: Exam attempts with answers (JSON), confidence levels, score, duration
+- **ExamRecord**: Exam attempts with answers (JSON), confidence levels, score, duration. Supports practice modes (`random`, `wrong_review`) with `question_sources` storing original question locations.
 - **Note**: Per-question notes tied to specific exam records (indexed by `exam_record_id` + `question_number`)
 - **Favorite**: Bookmarked questions with unique constraint on `(user_id, exam_id, question_number)`
 
@@ -46,6 +46,8 @@ Questions stored in `questions/{year}/` directories:
 - `{year}_1_answers.txt`, `{year}_2_answers.txt` - Correct answers (A-E per line, converted to 0-4 index)
 - `{year}_d1.md`, `{year}_d2.md` - Subject mapping (one subject per line, maps to question number)
 - `image/` - Question images named by question number (e.g., `1.png`, `82.png`)
+
+Question markdown format: `## {number}. {question text}` followed by options `A.`-`E.`
 
 ### Key Functions
 - `load_exam_content(exam_id)`: Parses markdown question files, builds question objects with options and images
@@ -61,6 +63,23 @@ Questions stored in `questions/{year}/` directories:
 - JSON APIs prefixed with `/api/`
 - Error handling decorator `@handle_errors` wraps routes
 - Session-based authentication check at route start
+
+### Main Pages
+- `/` - Home (login or main menu)
+- `/simulation` - Take a full exam
+- `/past_exams` - View exam history
+- `/favorites` - View bookmarked questions
+- `/exam-detail/<record_id>` - Review a completed exam
+- `/score-result/<record_id>` - Score summary after exam submission
+
+### Practice Modes
+- **Random practice** (`/api/random-questions`): Select exams and question count, get shuffled questions
+- **Wrong review** (`/api/start-wrong-review`): Practice questions previously answered incorrectly
+
+### Admin Features (username: `admin_107492`)
+- `/admin/user_stats` - View all users' last exam submissions
+- `/admin/exam_list` - List available exams
+- `/admin/exam_info/<exam_id>` - View exam content and all user notes
 
 ### Export Features
 - Word document export at `/export_exam_word/<record_id>` using python-docx

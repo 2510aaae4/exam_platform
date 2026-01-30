@@ -41,18 +41,6 @@ class ExamRecord(db.Model):
     question_sources = db.Column(db.Text, nullable=True)  # JSON: [{"exam_id": "113_1", "question_num": 5}, ...]
     notes = db.relationship('Note', backref='exam_record', lazy=True)
 
-    def to_dict(self):
-        return {
-            'id': self.id,
-            'exam_id': self.exam_id,
-            'date': self.date.strftime('%Y-%m-%d %H:%M:%S'),
-            'score': self.score,
-            'answers': self.answers,
-            'confidence': self.confidence,
-            'exam_duration': self.exam_duration,
-            'practice_mode': self.practice_mode,
-            'question_sources': self.question_sources
-        }
 
 class Note(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -67,17 +55,6 @@ class Note(db.Model):
         db.Index('idx_note_exam_question', 'exam_record_id', 'question_number'),
     )
 
-    def to_dict(self):
-        return {
-            'id': self.id,
-            'user_id': self.user_id,
-            'exam_record_id': self.exam_record_id,
-            'question_number': self.question_number,
-            'content': self.content,
-            'created_at': self.created_at.strftime('%Y-%m-%d %H:%M:%S'),
-            'updated_at': self.updated_at.strftime('%Y-%m-%d %H:%M:%S')
-        }
-
 class Favorite(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
@@ -88,14 +65,6 @@ class Favorite(db.Model):
     __table_args__ = (
         db.UniqueConstraint('user_id', 'exam_id', 'question_number', name='unique_user_question_favorite'),
     )
-    
-    def to_dict(self):
-        return {
-            'id': self.id,
-            'exam_id': self.exam_id,
-            'question_number': self.question_number,
-            'created_at': self.created_at.strftime('%Y-%m-%d %H:%M:%S')
-        }
 
 # 只在首次運行時創建表
 with app.app_context():
@@ -1187,7 +1156,7 @@ def logout():
     return redirect(url_for('index'))
 
 @app.errorhandler(404)
-def not_found_error(error):
+def not_found_error(_error):
     if request.path.startswith('/api/') or request.headers.get('Accept') == 'application/json':
         return jsonify({
             'success': False,
@@ -1196,7 +1165,7 @@ def not_found_error(error):
     return render_template('404.html'), 404
 
 @app.errorhandler(500)
-def internal_error(error):
+def internal_error(_error):
     if request.path.startswith('/api/') or request.headers.get('Accept') == 'application/json':
         return jsonify({
             'success': False,
